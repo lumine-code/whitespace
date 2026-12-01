@@ -254,6 +254,52 @@ describe("Whitespace", () => {
       const newSelectionRange = editor.getLastSelection().getBufferRange();
       expect(originalSelectionRange).toEqual(newSelectionRange);
     });
+
+    for (const large of [false, true]) {
+      it(`keeps the viewport when adding the final newline to a ${large ? "large" : "small"} file`, async () => {
+        lumine.config.set("whitespace.removeTrailingWhitespace", false);
+        jasmine.attachToDOM(lumine.workspace.getElement());
+        const element = editor.getElement();
+        const component = element.getComponent();
+        element.setUpdatedSynchronously(false);
+        element.style.height = "500px";
+        element.style.width = "800px";
+        editor.setSoftWrapped(false);
+        const line = large ? "x".repeat(4500) : "line of text";
+        const text = Array.from({ length: 240 }, () => line).join("\n");
+        editor.setText(text);
+        editor.setSelectedBufferRange(
+          [
+            [10, 1],
+            [10, 4],
+          ],
+          { reversed: true, autoscroll: false },
+        );
+        editor.addSelectionForBufferRange(
+          [
+            [239, 1],
+            [239, line.length],
+          ],
+          { autoscroll: false },
+        );
+        component.updateSync();
+        element.setScrollTop(component.pixelPositionAfterBlocksForRow(100) + 2.5);
+        component.updateSync();
+        const selections = editor.getSelectedBufferRanges();
+        const scrollTop = element.getScrollTop();
+        expect(editor.getFirstVisibleScreenRow()).toBe(100);
+
+        await editor.save();
+        component.updateSync();
+        expect(editor.getText()).toBe(`${text}\n`);
+        expect(editor.getSelectedBufferRanges()).toEqual(selections);
+        expect(editor.getSelections().map((selection) => selection.isReversed())).toEqual([
+          true,
+          false,
+        ]);
+        expect(element.getScrollTop()).toBeCloseTo(scrollTop, 5);
+      });
+    }
   });
 
   describe("when 'whitespace.ensureSingleTrailingNewline' is false", () => {
