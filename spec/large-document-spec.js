@@ -111,7 +111,10 @@ describe("whitespace in large documents", () => {
       },
     });
     layer.markRange(buffer.getRange(), { invalidate: "never" });
-    await whitespace.prepareLargeSave(editor);
+    await whitespace.prepareSave(
+      () => editor,
+      () => [editor],
+    );
     expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("first\nword\n");
     expect(seen.slice(0, 2)).toEqual(["first\nword \n\n", "first\nword\n\n"]);
     expect(editor.getCursorBufferPosition()).toEqual([2, 2]);
@@ -129,7 +132,10 @@ describe("whitespace in large documents", () => {
       return count;
     });
 
-    await whitespace.prepareLargeSave(editor);
+    await whitespace.prepareSave(
+      () => editor,
+      () => [editor],
+    );
 
     expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("typed first\nword\n");
     editor.undo();

@@ -27,7 +27,8 @@ describe("Whitespace", () => {
 
     it("does not leak subscriptions", async () => {
       const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
-      expect(whitespace.subscriptions.disposables.size).toBe(2);
+      // Only the two workspace observations and the command registration survive.
+      expect(whitespace.subscriptions.disposables.size).toBe(3);
 
       await lumine.packages.deactivatePackage("whitespace");
       expect(whitespace.subscriptions.disposables).toBeNull();
@@ -427,7 +428,93 @@ describe("Whitespace", () => {
     });
   });
 
-  describe("when the editor is split", () =>
+  describe("when the editor is split", () => {
+    async function splitEditor() {
+      const { pane, item } = await lumine.workspace.copyPaneItem(editor, {
+        sourcePane: lumine.workspace.paneForItem(editor),
+        splitDirection: "right",
+      });
+      pane.activate();
+      expect(lumine.workspace.getActiveTextEditor()).toBe(item);
+      expect(item.getBuffer()).toBe(buffer);
+      return item;
+    }
+
+    for (const large of [false, true]) {
+      it(`cleans a ${large ? "large" : "small"} split buffer once and preserves every EOF selection`, async () => {
+        const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
+        const split = await splitEditor();
+        const prefix = large ? "x".repeat(1024 * 1024 + 1) : "x";
+        const text = prefix + "   \nkept   \nend";
+        editor.setText(text);
+        editor.setCursorBufferPosition([2, 3]);
+        split.setSelectedBufferRange(
+          [
+            [2, 0],
+            [2, 3],
+          ],
+          { reversed: true },
+        );
+        split.addCursorAtBufferPosition([1, 2]);
+        const selected = split.getSelectedBufferRanges();
+        const trim = spyOn(whitespace, "removeTrailingWhitespace").and.callThrough();
+        const newline = spyOn(whitespace, "ensureSingleTrailingNewline").and.callThrough();
+        buffer.clearUndoStack();
+
+        await editor.save();
+
+        expect(trim).toHaveBeenCalledTimes(1);
+        expect(trim.calls.first().args[0]).toBe(split);
+        expect(newline).toHaveBeenCalledTimes(1);
+        expect(buffer.getText()).toBe(prefix + "\nkept   \nend\n");
+        expect(editor.getCursorBufferPosition()).toEqual([2, 3]);
+        expect(split.getSelectedBufferRanges()).toEqual(selected);
+        expect(split.getSelections()[0].isReversed()).toBeTrue();
+        editor.undo();
+        expect(buffer.getText()).toBe(text);
+        expect(buffer.undo()).toBeFalse();
+      });
+    }
+
+    it("respects the active view's read-only policy and releases a one-time preserve", async () => {
+      const split = await splitEditor();
+      const text = "first   \nlast";
+      editor.setText(text);
+      split.setCursorBufferPosition([1, 0]);
+      split.setReadOnly(true);
+      buffer.clearUndoStack();
+      await split.save();
+      expect(buffer.getText()).toBe(text);
+      expect(buffer.undo()).toBeFalse();
+
+      split.setReadOnly(false);
+      await lumine.commands.dispatch(
+        editor.getElement(),
+        "whitespace:save-with-trailing-whitespace",
+      );
+      expect(buffer.getText()).toBe(text + "\n");
+      await split.save();
+      expect(buffer.getText()).toBe("first\nlast\n");
+    });
+
+    it("cleans inserted blank lines in both views and keeps one save hook after closing one", async () => {
+      const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
+      const split = await splitEditor();
+      for (const target of [editor, split]) {
+        target.setText("  ");
+        target.setCursorBufferPosition([0, 2]);
+        await target.insertNewline();
+        expect(buffer.getText()).toBe("\n");
+      }
+      editor.destroy();
+      split.setText("first   \nlast");
+      split.setCursorBufferPosition([1, 0]);
+      const trim = spyOn(whitespace, "removeTrailingWhitespace").and.callThrough();
+      await split.save();
+      expect(trim).toHaveBeenCalledTimes(1);
+      expect(buffer.getText()).toBe("first\nlast\n");
+    });
+
     it("does not throw exceptions when the editor is saved after the split is closed (regression)", async () => {
       (
         await lumine.workspace.copyPaneItem(lumine.workspace.getActivePane().getActiveItem(), {
@@ -441,7 +528,8 @@ describe("Whitespace", () => {
       editor.setText("test");
       await editor.save();
       expect(editor.getText()).toBe("test\n");
-    }));
+    });
+  });
 
   describe("when deactivated", () =>
     it("does not remove trailing whitespace from editors opened after deactivation", async () => {
