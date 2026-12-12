@@ -152,4 +152,37 @@ describe("whitespace in large documents", () => {
     await expectAsync(pending).toBeRejected();
     expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
   });
+
+  it("does not save a new document after the trim command yields", async () => {
+    const gate = Promise.withResolvers();
+    spyOn(whitespace, "removeTrailingWhitespace").and.returnValue(gate.promise);
+    const save = spyOn(whitespace, "saveEditor");
+    const pending = whitespace.trimAndSave(editor);
+    buffer.setPath(__filename);
+    buffer.setPath(null);
+    gate.resolve();
+    expect(await pending).toBeFalse();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("cancels a large conversion after a path round trip and preserves tab settings", async () => {
+    editor.setText(prefix + "\tword\n");
+    const before = buffer.getTextSnapshot();
+    const softTabs = spyOn(editor, "setSoftTabs").and.callThrough();
+    const conversion = whitespace.convertTabsToSpaces(editor, true);
+    buffer.setPath(__filename);
+    buffer.setPath(null);
+    await expectAsync(conversion).toBeRejected();
+    expect(softTabs).not.toHaveBeenCalled();
+    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+  });
+
+  it("leaves an interior run intact when a long indent ends in text", async () => {
+    const spaces = " ".repeat(131072);
+    for (const header of ["", prefix]) {
+      editor.setText(header + spaces + "x \n");
+      await whitespace.removeTrailingWhitespace(editor, "text.plain");
+      expect(buffer.getTextSnapshot().slice(header.length)).toBe(spaces + "x\n");
+    }
+  });
 });
