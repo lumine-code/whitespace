@@ -1,8 +1,7 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("path");
-const fs = require("@lumine-code/fs-plus");
-const temp = require("@lumine-code/fs-temp");
+const path = require("node:path");
+const fs = require("node:fs");
 
 describe("Whitespace", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
@@ -13,7 +12,8 @@ describe("Whitespace", () => {
   let editor, buffer;
 
   beforeEach(async () => {
-    const directory = temp.mkdirSync();
+    // The test window owns this profile and removes it after editor teardown.
+    const directory = fs.mkdtempSync(path.join(lumine.getConfigDirPath(), "whitespace-"));
     lumine.project.setPaths([directory]);
     const filePath = path.join(directory, "lumine-whitespace.txt");
     fs.writeFileSync(filePath, "");
