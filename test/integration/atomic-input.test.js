@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Whitespace during atomic input", () => {
   let editor, execution;
   beforeEach(async () => {
-    jasmine.useRealClock();
     execution = lumine.grammars.syntaxExecution;
     lumine.grammars.syntaxExecution = "worker";
     await lumine.packages.activatePackage("language-python");
@@ -16,7 +17,7 @@ describe("Whitespace during atomic input", () => {
     lumine.grammars.syntaxExecution = execution;
   });
   for (const ending of ["\n", "\r\n"])
-    it(`cleans abandoned indentation within each ${JSON.stringify(ending)} insertion`, async () => {
+    it(`cleans abandoned indentation within each ${JSON.stringify(ending)} insertion`, async (t) => {
       const original = "class Record:" + ending + "    ";
       editor.setText(original);
       lumine.grammars.assignLanguageMode(editor.getBuffer(), "source.python");
@@ -26,16 +27,19 @@ describe("Whitespace during atomic input", () => {
       const changes = [];
       editor.getBuffer().onDidApplyChanges(() => changes.push(editor.getText()));
       const mode = editor.getBuffer().getLanguageMode();
-      const input = spyOn(mode, "prepareInputIndentation").and.callThrough();
-      const scan = spyOn(mode, "scanPreparedIndentation").and.callThrough();
+      const input = t.mock.method(mode, "prepareInputIndentation");
+      const scan = t.mock.method(mode, "scanPreparedIndentation");
       for (let i = 0; i < 8; i++) await editor.insertNewline();
-      expect(changes.length).toBe(8);
-      expect(changes.every((text) => text.endsWith(ending + "    "))).toBe(true);
-      expect(editor.getText()).toBe("class Record:" + ending.repeat(9) + "    ");
-      expect(input).not.toHaveBeenCalled();
-      expect(scan).not.toHaveBeenCalled();
+      assert.equal(changes.length, 8);
+      assert.equal(
+        changes.every((text) => text.endsWith(ending + "    ")),
+        true,
+      );
+      assert.equal(editor.getText(), "class Record:" + ending.repeat(9) + "    ");
+      assert.equal(input.mock.callCount(), 0);
+      assert.equal(scan.mock.callCount(), 0);
       for (let i = 0; i < 8; i++) editor.undo();
-      expect(editor.getText()).toBe(original);
+      assert.equal(editor.getText(), original);
     });
   it("does not materialize a source-backed insertion to check whether it is a newline", async () => {
     editor.setText("class Record:");
@@ -47,7 +51,7 @@ describe("Whitespace during atomic input", () => {
         throw new Error("Should not read source");
       },
     };
-    expect(() =>
+    assert.doesNotThrow(() =>
       editor.emitWillPublishTextInsertion({
         range: editor.getSelectedBufferRange(),
         textSource: source,
@@ -55,6 +59,6 @@ describe("Whitespace during atomic input", () => {
           throw new Error("Should not materialize source");
         },
       }),
-    ).not.toThrow();
+    );
   });
 });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("whitespace in large documents", () => {
   let editor, buffer, whitespace;
   const prefix = "x".repeat(1024 * 1024 + 1) + "\n";
@@ -18,27 +20,29 @@ describe("whitespace in large documents", () => {
     await lumine.packages.deactivatePackage("whitespace");
   });
 
-  function trapWholeReads() {
+  function trapWholeReads(t) {
     const spies = ["getText", "getTextInRange"].map((name) =>
-      spyOn(buffer, name).and.throwError(`unexpected ${name}`),
+      t.mock.method(buffer, name, () => {
+        throw new Error(`unexpected ${name}`);
+      }),
     );
-    return () => spies.forEach((spy) => spy.and.callThrough());
+    return () => spies.forEach((spy) => spy.mock.restore());
   }
 
-  it("strips trailing spans atomically without full strings or a match array", async () => {
+  it("strips trailing spans atomically without full strings or a match array", async (t) => {
     const suffix = "alpha   \r\n \t\r\nbeta\t\n";
     editor.setText(prefix + suffix);
     buffer.clearUndoStack();
     const before = buffer.getTextSnapshot();
-    const restore = trapWholeReads();
+    const restore = trapWholeReads(t);
     try {
       await whitespace.removeTrailingWhitespace(editor, "text.plain");
     } finally {
       restore();
     }
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("alpha\r\n\r\nbeta\n");
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), "alpha\r\n\r\nbeta\n");
     editor.undo();
-    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+    assert.equal(buffer.getTextSnapshot().equals(before), true);
   });
 
   it("preserves ignored rows and Markdown breaks across chunk boundaries", async () => {
@@ -49,7 +53,8 @@ describe("whitespace in large documents", () => {
     lumine.config.set("whitespace.ignoreWhitespaceOnlyLines", true);
     lumine.config.set("whitespace.keepMarkdownLineBreakWhitespace", true);
     await whitespace.removeTrailingWhitespace(editor, "source.gfm");
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe(
+    assert.equal(
+      buffer.getTextSnapshot().slice(prefix.length),
       "alpha" + " ".repeat(32770) + "\n \t\ncurrent \nlast\n",
     );
   });
@@ -60,13 +65,15 @@ describe("whitespace in large documents", () => {
     buffer.clearUndoStack();
     const before = buffer.getTextSnapshot();
     await whitespace.convertTabsToSpaces(editor, false);
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe(
+    assert.equal(
+      buffer.getTextSnapshot().slice(prefix.length),
       " ".repeat(32770 * 4) + "a\tb\n \tx\n",
     );
     editor.undo();
-    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+    assert.equal(buffer.getTextSnapshot().equals(before), true);
     await whitespace.convertTabsToSpaces(editor, true);
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe(
+    assert.equal(
+      buffer.getTextSnapshot().slice(prefix.length),
       " ".repeat(32770 * 4) + "a    b\n     x\n",
     );
   });
@@ -78,24 +85,26 @@ describe("whitespace in large documents", () => {
       text.replace(/ {4}/g, "\t").replace(/ +\t/g, "\t"),
     );
     await whitespace.convertSpacesToTabs(editor);
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe(expected);
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), expected);
   });
 
-  it("checks final-line emptiness from metadata and removes blank rows in one edit", () => {
+  it("checks final-line emptiness from metadata and removes blank rows in one edit", (testContext) => {
     editor.setText(prefix + "\n\n\n");
-    const restore = trapWholeReads();
-    const lineRead = spyOn(buffer, "lineForRow").and.throwError("whole final line read");
-    const changes = jasmine.createSpy("applied changes");
+    const restore = trapWholeReads(testContext);
+    const lineRead = testContext.mock.method(buffer, "lineForRow", () => {
+      throw new Error("whole final line read");
+    });
+    const changes = testContext.mock.fn();
     const lease = buffer.onDidApplyChanges(changes);
     try {
       whitespace.ensureSingleTrailingNewline(editor);
     } finally {
       restore();
-      lineRead.and.callThrough();
+      lineRead.mock.restore();
       lease.dispose();
     }
-    expect(buffer.getLineCount()).toBe(2);
-    expect(changes.calls.count()).toBe(1);
+    assert.equal(buffer.getLineCount(), 2);
+    assert.equal(changes.mock.callCount(), 1);
   });
 
   it("waits for large save cleanup and groups it into one undo", async () => {
@@ -115,18 +124,18 @@ describe("whitespace in large documents", () => {
       () => editor,
       () => [editor],
     );
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("first\nword\n");
-    expect(seen.slice(0, 2)).toEqual(["first\nword \n\n", "first\nword\n\n"]);
-    expect(editor.getCursorBufferPosition()).toEqual([2, 2]);
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), "first\nword\n");
+    assert.deepEqual(seen.slice(0, 2), ["first\nword \n\n", "first\nword\n\n"]);
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [2, 2]);
     editor.undo();
-    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+    assert.equal(buffer.getTextSnapshot().equals(before), true);
   });
 
-  it("keeps intervening edits separate from large save cleanup history", async () => {
+  it("keeps intervening edits separate from large save cleanup history", async (testContext) => {
     editor.setText(prefix + "first \nword \n\n");
     buffer.clearUndoStack();
     const replace = buffer.replaceAllMatches;
-    spyOn(buffer, "replaceAllMatches").and.callFake(async function (...args) {
+    testContext.mock.method(buffer, "replaceAllMatches", async function (...args) {
       const count = await replace.apply(this, args);
       buffer.insert([1, 0], "typed ");
       return count;
@@ -137,11 +146,11 @@ describe("whitespace in large documents", () => {
       () => [editor],
     );
 
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("typed first\nword\n");
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), "typed first\nword\n");
     editor.undo();
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("typed first\nword\n\n");
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), "typed first\nword\n\n");
     editor.undo();
-    expect(buffer.getTextSnapshot().slice(prefix.length)).toBe("first\nword\n\n");
+    assert.equal(buffer.getTextSnapshot().slice(prefix.length), "first\nword\n\n");
   });
 
   it("cancels pending formatting on deactivation without changing text", async () => {
@@ -149,32 +158,32 @@ describe("whitespace in large documents", () => {
     const before = buffer.getTextSnapshot();
     const pending = whitespace.convertTabsToSpaces(editor, true);
     await lumine.packages.deactivatePackage("whitespace");
-    await expectAsync(pending).toBeRejected();
-    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+    await assert.rejects(pending);
+    assert.equal(buffer.getTextSnapshot().equals(before), true);
   });
 
-  it("does not save a new document after the trim command yields", async () => {
+  it("does not save a new document after the trim command yields", async (testContext) => {
     const gate = Promise.withResolvers();
-    spyOn(whitespace, "removeTrailingWhitespace").and.returnValue(gate.promise);
-    const save = spyOn(whitespace, "saveEditor");
+    testContext.mock.method(whitespace, "removeTrailingWhitespace", () => gate.promise);
+    const save = testContext.mock.method(whitespace, "saveEditor", () => {});
     const pending = whitespace.trimAndSave(editor);
     buffer.setPath(__filename);
     buffer.setPath(null);
     gate.resolve();
-    expect(await pending).toBeFalse();
-    expect(save).not.toHaveBeenCalled();
+    assert.equal(await pending, false);
+    assert.equal(save.mock.callCount(), 0);
   });
 
-  it("cancels a large conversion after a path round trip and preserves tab settings", async () => {
+  it("cancels a large conversion after a path round trip and preserves tab settings", async (testContext) => {
     editor.setText(prefix + "\tword\n");
     const before = buffer.getTextSnapshot();
-    const softTabs = spyOn(editor, "setSoftTabs").and.callThrough();
+    const softTabs = testContext.mock.method(editor, "setSoftTabs");
     const conversion = whitespace.convertTabsToSpaces(editor, true);
     buffer.setPath(__filename);
     buffer.setPath(null);
-    await expectAsync(conversion).toBeRejected();
-    expect(softTabs).not.toHaveBeenCalled();
-    expect(buffer.getTextSnapshot().equals(before)).toBeTrue();
+    await assert.rejects(conversion);
+    assert.equal(softTabs.mock.callCount(), 0);
+    assert.equal(buffer.getTextSnapshot().equals(before), true);
   });
 
   it("leaves an interior run intact when a long indent ends in text", async () => {
@@ -182,7 +191,7 @@ describe("whitespace in large documents", () => {
     for (const header of ["", prefix]) {
       editor.setText(header + spaces + "x \n");
       await whitespace.removeTrailingWhitespace(editor, "text.plain");
-      expect(buffer.getTextSnapshot().slice(header.length)).toBe(spaces + "x\n");
+      assert.equal(buffer.getTextSnapshot().slice(header.length), spaces + "x\n");
     }
   });
 });

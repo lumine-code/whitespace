@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 const fs = require("@lumine-code/fs-plus");
 const temp = require("@lumine-code/fs-temp");
@@ -28,10 +30,10 @@ describe("Whitespace", () => {
     it("does not leak subscriptions", async () => {
       const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
       // Only the two workspace observations and the command registration survive.
-      expect(whitespace.subscriptions.disposables.size).toBe(3);
+      assert.equal(whitespace.subscriptions.disposables.size, 3);
 
       await lumine.packages.deactivatePackage("whitespace");
-      expect(whitespace.subscriptions.disposables).toBeNull();
+      assert.equal(whitespace.subscriptions.disposables, null);
     });
   });
 
@@ -42,7 +44,7 @@ describe("Whitespace", () => {
       // works for buffers that are already open when package is initialized
       editor.insertText("foo   \nbar\t   \n\nbaz\n");
       await editor.save();
-      expect(editor.getText()).toBe("foo\nbar\n\nbaz\n");
+      assert.equal(editor.getText(), "foo\nbar\n\nbaz\n");
 
       editor = await lumine.workspace.open("sample.txt");
 
@@ -53,13 +55,13 @@ describe("Whitespace", () => {
       editor.moveToBottom();
 
       await editor.save();
-      expect(editor.getText()).toBe("Some text.\n");
+      assert.equal(editor.getText(), "Some text.\n");
     });
 
     it("works for files with CRLF line endings", async () => {
       editor.insertText("foo   \r\nbar\t   \r\n\r\nbaz\r\n");
       await editor.save();
-      expect(editor.getText()).toBe("foo\r\nbar\r\n\r\nbaz\r\n");
+      assert.equal(editor.getText(), "foo\r\nbar\r\n\r\nbaz\r\n");
     });
 
     it("clears blank lines when the editor inserts a newline", () => {
@@ -67,13 +69,13 @@ describe("Whitespace", () => {
       editor.setIndentationForBufferRow(0, 1);
       editor.setCursorBufferPosition([0, Infinity]);
       editor.insertText("\n");
-      expect(editor.getText()).toBe("\n");
+      assert.equal(editor.getText(), "\n");
 
       // Undo the newline insert and redo it
       editor.undo();
-      expect(editor.getText()).toBe("  ");
+      assert.equal(editor.getText(), "  ");
       editor.redo();
-      expect(editor.getText()).toBe("\n");
+      assert.equal(editor.getText(), "\n");
 
       // Test both a non-blank line and an indented blank line with multiple
       // cursors. Only the latter needs whitespace removed.
@@ -83,7 +85,7 @@ describe("Whitespace", () => {
       editor.setCursorBufferPosition([1, Infinity]);
       editor.addCursorAtBufferPosition([2, Infinity]);
       editor.insertText("\n");
-      expect(editor.getText()).toBe("\nfoo\n\n\n");
+      assert.equal(editor.getText(), "\nfoo\n\n\n");
     });
   });
 
@@ -93,7 +95,7 @@ describe("Whitespace", () => {
     it("does not trim trailing whitespace", async () => {
       editor.insertText("don't trim me \n\n");
       await editor.save();
-      expect(editor.getText()).toBe("don't trim me \n");
+      assert.equal(editor.getText(), "don't trim me \n");
     });
 
     describe("when the setting is set scoped to the grammar", () => {
@@ -107,7 +109,7 @@ describe("Whitespace", () => {
       it("does not trim trailing whitespace", async () => {
         editor.insertText("don't trim me \n\n");
         await editor.save();
-        expect(editor.getText()).toBe("don't trim me \n");
+        assert.equal(editor.getText(), "don't trim me \n");
       });
     });
   });
@@ -121,7 +123,7 @@ describe("Whitespace", () => {
         editor.setCursorBufferPosition([1, 3]);
         editor.addCursorAtBufferPosition([2, 3]);
         await editor.save();
-        expect(editor.getText()).toBe("1\n2  \n3  \n");
+        assert.equal(editor.getText(), "1\n2  \n3  \n");
       });
     });
 
@@ -138,9 +140,9 @@ describe("Whitespace", () => {
         editor2.setCursorBufferPosition([2, 3]);
 
         lumine.workspace.getActivePane().activateItem(editor);
-        expect(lumine.workspace.getActiveTextEditor()).toBe(editor);
+        assert.equal(lumine.workspace.getActiveTextEditor(), editor);
         await editor.save();
-        expect(editor.getText()).toBe("1\n2  \n3\n");
+        assert.equal(editor.getText(), "1\n2  \n3\n");
       });
 
       it("[editor2 is activeEditor] remove WS with excluding active editor's cursor line", async () => {
@@ -149,9 +151,9 @@ describe("Whitespace", () => {
         editor2.setCursorBufferPosition([2, 3]);
 
         lumine.workspace.getActivePane().activateItem(editor2);
-        expect(lumine.workspace.getActiveTextEditor()).toBe(editor2);
+        assert.equal(lumine.workspace.getActiveTextEditor(), editor2);
         await editor2.save();
-        expect(editor.getText()).toBe("1\n2\n3  \n");
+        assert.equal(editor.getText(), "1\n2\n3  \n");
       });
 
       it("[either editor nor editor2 is activeEditor] remove WS but doesn't exclude cursor line for non active editor", async () => {
@@ -160,9 +162,9 @@ describe("Whitespace", () => {
         editor2.setCursorBufferPosition([1, 3]);
 
         const editor3 = await lumine.workspace.open();
-        expect(lumine.workspace.getActiveTextEditor()).toBe(editor3);
+        assert.equal(lumine.workspace.getActiveTextEditor(), editor3);
         await editor.save();
-        expect(editor.getText()).toBe("1\n2\n3\n"); // all trainling-WS were removed
+        assert.equal(editor.getText(), "1\n2\n3\n"); // all trainling-WS were removed
       });
     });
   });
@@ -175,7 +177,7 @@ describe("Whitespace", () => {
       editor.setCursorBufferPosition([1, 3]);
       editor.addCursorAtBufferPosition([2, 3]);
       await editor.save();
-      expect(editor.getText()).toBe("1\n2\n3\n");
+      assert.equal(editor.getText(), "1\n2\n3\n");
     });
   });
 
@@ -188,7 +190,7 @@ describe("Whitespace", () => {
       // move cursor to bottom for preventing effect of whitespace.ignoreWhitespaceOnCurrentLine
       editor.moveToBottom();
       await editor.save();
-      expect(editor.getText()).toBe("1\n2\n\n3\n");
+      assert.equal(editor.getText(), "1\n2\n\n3\n");
     });
   });
 
@@ -201,7 +203,7 @@ describe("Whitespace", () => {
       // move cursor to bottom for preventing effect of whitespace.ignoreWhitespaceOnCurrentLine
       editor.moveToBottom();
       await editor.save();
-      expect(editor.getText()).toBe("1\n2\n\t \n3\n");
+      assert.equal(editor.getText(), "1\n2\n\t \n3\n");
     });
   });
 
@@ -211,39 +213,39 @@ describe("Whitespace", () => {
     it("adds a trailing newline when there is no trailing newline", async () => {
       editor.insertText("foo");
       await editor.save();
-      expect(editor.getText()).toBe("foo\n");
+      assert.equal(editor.getText(), "foo\n");
     });
 
     it("removes extra trailing newlines and only keeps one", async () => {
       editor.insertText("foo\n\n\n\n");
       await editor.save();
-      expect(editor.getText()).toBe("foo\n");
+      assert.equal(editor.getText(), "foo\n");
     });
 
     it("leaves a buffer with a single trailing newline untouched", async () => {
       editor.insertText("foo\nbar\n");
       await editor.save();
-      expect(editor.getText()).toBe("foo\nbar\n");
+      assert.equal(editor.getText(), "foo\nbar\n");
     });
 
     it("leaves an empty buffer untouched", () => {
       editor.insertText("");
       editor.save();
-      expect(editor.getText()).toBe("");
+      assert.equal(editor.getText(), "");
     });
 
     it("leaves a buffer that is a single newline untouched", () => {
       editor.insertText("\n");
       editor.save();
-      expect(editor.getText()).toBe("\n");
+      assert.equal(editor.getText(), "\n");
     });
 
     it("does not move the cursor when the new line is added", async () => {
       editor.insertText("foo\nboo");
       editor.setCursorBufferPosition([0, 3]);
       await editor.save();
-      expect(editor.getText()).toBe("foo\nboo\n");
-      expect(editor.getCursorBufferPosition()).toEqual([0, 3]);
+      assert.equal(editor.getText(), "foo\nboo\n");
+      assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 3]);
     });
 
     it("preserves selections when saving on last line", async () => {
@@ -253,13 +255,13 @@ describe("Whitespace", () => {
       const originalSelectionRange = editor.getLastSelection().getBufferRange();
       await editor.save();
       const newSelectionRange = editor.getLastSelection().getBufferRange();
-      expect(originalSelectionRange).toEqual(newSelectionRange);
+      assert.deepEqual(originalSelectionRange, newSelectionRange);
     });
 
     for (const large of [false, true]) {
       it(`keeps the viewport when adding the final newline to a ${large ? "large" : "small"} file`, async () => {
         lumine.config.set("whitespace.removeTrailingWhitespace", false);
-        jasmine.attachToDOM(lumine.workspace.getElement());
+        globalThis.attachToDOM(lumine.workspace.getElement());
         const element = editor.getElement();
         const component = element.getComponent();
         element.setUpdatedSynchronously(false);
@@ -288,17 +290,17 @@ describe("Whitespace", () => {
         component.updateSync();
         const selections = editor.getSelectedBufferRanges();
         const scrollTop = element.getScrollTop();
-        expect(editor.getFirstVisibleScreenRow()).toBe(100);
+        assert.equal(editor.getFirstVisibleScreenRow(), 100);
 
         await editor.save();
         component.updateSync();
-        expect(editor.getText()).toBe(`${text}\n`);
-        expect(editor.getSelectedBufferRanges()).toEqual(selections);
-        expect(editor.getSelections().map((selection) => selection.isReversed())).toEqual([
-          true,
-          false,
-        ]);
-        expect(element.getScrollTop()).toBeCloseTo(scrollTop, 5);
+        assert.equal(editor.getText(), `${text}\n`);
+        assert.deepEqual(editor.getSelectedBufferRanges(), selections);
+        assert.deepEqual(
+          editor.getSelections().map((selection) => selection.isReversed()),
+          [true, false],
+        );
+        assert.ok(Math.abs(element.getScrollTop() - scrollTop) < 0.000005);
       });
     }
   });
@@ -309,7 +311,7 @@ describe("Whitespace", () => {
     it("does not add trailing newline if ensureSingleTrailingNewline is false", () => {
       editor.insertText("no trailing newline");
       editor.save();
-      expect(editor.getText()).toBe("no trailing newline");
+      assert.equal(editor.getText(), "no trailing newline");
     });
   });
 
@@ -328,29 +330,29 @@ describe("Whitespace", () => {
       it("trims GFM text with a single space", async () => {
         editor.insertText("foo \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo\nline break!\n");
+        assert.equal(editor.getText(), "foo\nline break!\n");
       });
 
       it("leaves GFM text with double spaces alone", async () => {
         editor.insertText("foo  \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo  \nline break!\n");
+        assert.equal(editor.getText(), "foo  \nline break!\n");
       });
 
       it("leaves GFM text with a more than two spaces", async () => {
         editor.insertText("foo   \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo   \nline break!\n");
+        assert.equal(editor.getText(), "foo   \nline break!\n");
       });
 
       it("trims empty lines", async () => {
         editor.insertText("foo\n  ");
         await editor.save();
-        expect(editor.getText()).toBe("foo\n");
+        assert.equal(editor.getText(), "foo\n");
 
         editor.setText("foo\n ");
         await editor.save();
-        expect(editor.getText()).toBe("foo\n");
+        assert.equal(editor.getText(), "foo\n");
       });
 
       it("respects 'whitespace.ignoreWhitespaceOnCurrentLine' setting", async () => {
@@ -359,7 +361,7 @@ describe("Whitespace", () => {
         editor.insertText("foo \nline break!");
         editor.setCursorBufferPosition([0, 4]);
         await editor.save();
-        expect(editor.getText()).toBe("foo \nline break!\n");
+        assert.equal(editor.getText(), "foo \nline break!\n");
       });
 
       it("respects 'whitespace.ignoreWhitespaceOnlyLines' setting", async () => {
@@ -367,7 +369,7 @@ describe("Whitespace", () => {
 
         editor.insertText("\t \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("\t \nline break!\n");
+        assert.equal(editor.getText(), "\t \nline break!\n");
       });
     });
 
@@ -384,29 +386,29 @@ describe("Whitespace", () => {
       it("trims GFM text with a single space", async () => {
         editor.insertText("foo \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo\nline break!\n");
+        assert.equal(editor.getText(), "foo\nline break!\n");
       });
 
       it("trims GFM text with two spaces", async () => {
         editor.insertText("foo  \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo\nline break!\n");
+        assert.equal(editor.getText(), "foo\nline break!\n");
       });
 
       it("trims GFM text with a more than two spaces", async () => {
         editor.insertText("foo   \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("foo\nline break!\n");
+        assert.equal(editor.getText(), "foo\nline break!\n");
       });
 
       it("trims empty lines", async () => {
         editor.insertText("foo\n  ");
         await editor.save();
-        expect(editor.getText()).toBe("foo\n");
+        assert.equal(editor.getText(), "foo\n");
 
         editor.setText("foo\n ");
         await editor.save();
-        expect(editor.getText()).toBe("foo\n");
+        assert.equal(editor.getText(), "foo\n");
       });
 
       it("respects 'whitespace.ignoreWhitespaceOnCurrentLine' setting", async () => {
@@ -415,7 +417,7 @@ describe("Whitespace", () => {
         editor.insertText("foo \nline break!");
         editor.setCursorBufferPosition([0, 4]);
         await editor.save();
-        expect(editor.getText()).toBe("foo \nline break!\n");
+        assert.equal(editor.getText(), "foo \nline break!\n");
       });
 
       it("respects 'whitespace.ignoreWhitespaceOnlyLines' setting", async () => {
@@ -423,7 +425,7 @@ describe("Whitespace", () => {
 
         editor.insertText("\t \nline break!");
         await editor.save();
-        expect(editor.getText()).toBe("\t \nline break!\n");
+        assert.equal(editor.getText(), "\t \nline break!\n");
       });
     });
   });
@@ -435,13 +437,13 @@ describe("Whitespace", () => {
         splitDirection: "right",
       });
       pane.activate();
-      expect(lumine.workspace.getActiveTextEditor()).toBe(item);
-      expect(item.getBuffer()).toBe(buffer);
+      assert.equal(lumine.workspace.getActiveTextEditor(), item);
+      assert.equal(item.getBuffer(), buffer);
       return item;
     }
 
     for (const large of [false, true]) {
-      it(`cleans a ${large ? "large" : "small"} split buffer once and preserves every EOF selection`, async () => {
+      it(`cleans a ${large ? "large" : "small"} split buffer once and preserves every EOF selection`, async (testContext) => {
         const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
         const split = await splitEditor();
         const prefix = large ? "x".repeat(1024 * 1024 + 1) : "x";
@@ -457,22 +459,22 @@ describe("Whitespace", () => {
         );
         split.addCursorAtBufferPosition([1, 2]);
         const selected = split.getSelectedBufferRanges();
-        const trim = spyOn(whitespace, "removeTrailingWhitespace").and.callThrough();
-        const newline = spyOn(whitespace, "ensureSingleTrailingNewline").and.callThrough();
+        const trim = testContext.mock.method(whitespace, "removeTrailingWhitespace");
+        const newline = testContext.mock.method(whitespace, "ensureSingleTrailingNewline");
         buffer.clearUndoStack();
 
         await editor.save();
 
-        expect(trim).toHaveBeenCalledTimes(1);
-        expect(trim.calls.first().args[0]).toBe(split);
-        expect(newline).toHaveBeenCalledTimes(1);
-        expect(buffer.getText()).toBe(prefix + "\nkept   \nend\n");
-        expect(editor.getCursorBufferPosition()).toEqual([2, 3]);
-        expect(split.getSelectedBufferRanges()).toEqual(selected);
-        expect(split.getSelections()[0].isReversed()).toBeTrue();
+        assert.equal(trim.mock.callCount(), 1);
+        assert.equal(trim.mock.calls.at(0).arguments[0], split);
+        assert.equal(newline.mock.callCount(), 1);
+        assert.equal(buffer.getText(), prefix + "\nkept   \nend\n");
+        assert.deepEqual(editor.getCursorBufferPosition().toArray(), [2, 3]);
+        assert.deepEqual(split.getSelectedBufferRanges(), selected);
+        assert.equal(split.getSelections()[0].isReversed(), true);
         editor.undo();
-        expect(buffer.getText()).toBe(text);
-        expect(buffer.undo()).toBeFalse();
+        assert.equal(buffer.getText(), text);
+        assert.equal(buffer.undo(), false);
       });
     }
 
@@ -484,35 +486,35 @@ describe("Whitespace", () => {
       split.setReadOnly(true);
       buffer.clearUndoStack();
       await split.save();
-      expect(buffer.getText()).toBe(text);
-      expect(buffer.undo()).toBeFalse();
+      assert.equal(buffer.getText(), text);
+      assert.equal(buffer.undo(), false);
 
       split.setReadOnly(false);
       await lumine.commands.dispatch(
         editor.getElement(),
         "whitespace:save-with-trailing-whitespace",
       );
-      expect(buffer.getText()).toBe(text + "\n");
+      assert.equal(buffer.getText(), text + "\n");
       await split.save();
-      expect(buffer.getText()).toBe("first\nlast\n");
+      assert.equal(buffer.getText(), "first\nlast\n");
     });
 
-    it("cleans inserted blank lines in both views and keeps one save hook after closing one", async () => {
+    it("cleans inserted blank lines in both views and keeps one save hook after closing one", async (testContext) => {
       const { whitespace } = lumine.packages.getActivePackage("whitespace").mainModule;
       const split = await splitEditor();
       for (const target of [editor, split]) {
         target.setText("  ");
         target.setCursorBufferPosition([0, 2]);
         await target.insertNewline();
-        expect(buffer.getText()).toBe("\n");
+        assert.equal(buffer.getText(), "\n");
       }
       editor.destroy();
       split.setText("first   \nlast");
       split.setCursorBufferPosition([1, 0]);
-      const trim = spyOn(whitespace, "removeTrailingWhitespace").and.callThrough();
+      const trim = testContext.mock.method(whitespace, "removeTrailingWhitespace");
       await split.save();
-      expect(trim).toHaveBeenCalledTimes(1);
-      expect(buffer.getText()).toBe("first\nlast\n");
+      assert.equal(trim.mock.callCount(), 1);
+      assert.equal(buffer.getText(), "first\nlast\n");
     });
 
     it("does not throw exceptions when the editor is saved after the split is closed (regression)", async () => {
@@ -527,7 +529,7 @@ describe("Whitespace", () => {
       editor = lumine.workspace.getActivePaneItem();
       editor.setText("test");
       await editor.save();
-      expect(editor.getText()).toBe("test\n");
+      assert.equal(editor.getText(), "test\n");
     });
   });
 
@@ -538,14 +540,14 @@ describe("Whitespace", () => {
 
       editor.setText("foo \n");
       await editor.save();
-      expect(editor.getText()).toBe("foo \n");
+      assert.equal(editor.getText(), "foo \n");
 
       await lumine.workspace.open("sample2.txt");
 
       editor = lumine.workspace.getActiveTextEditor();
       editor.setText("foo \n");
       await editor.save();
-      expect(editor.getText()).toBe("foo \n");
+      assert.equal(editor.getText(), "foo \n");
     }));
 
   describe("when the 'whitespace:remove-trailing-whitespace' command is run", () => {
@@ -553,12 +555,12 @@ describe("Whitespace", () => {
 
     it("removes the trailing whitespace in the active editor", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:remove-trailing-whitespace");
-      expect(buffer.getText()).toBe("foo\nbar\n\nbaz");
+      assert.equal(buffer.getText(), "foo\nbar\n\nbaz");
     });
 
     it("does not attempt to remove whitespace when the package is deactivated", async () => {
       await lumine.packages.deactivatePackage("whitespace");
-      expect(buffer.getText()).toBe("foo   \nbar\t   \n\nbaz");
+      assert.equal(buffer.getText(), "foo   \nbar\t   \n\nbaz");
     });
   });
 
@@ -575,28 +577,27 @@ describe("Whitespace", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:save-with-trailing-whitespace");
       await saved;
 
-      expect(buffer.getText()).toBe("foo   \nbar\t   \n\nbaz");
-      expect(buffer.getFileState()).toBe("unmodified");
+      assert.equal(buffer.getText(), "foo   \nbar\t   \n\nbaz");
+      assert.equal(buffer.getFileState(), "unmodified");
     });
 
-    it("restores normal trimming after a failed save", async () => {
-      const save = spyOn(editor, "save").and.rejectWith(new Error("Save failed"));
-      await expectAsync(
+    it("restores normal trimming after a failed save", async (testContext) => {
+      const save = testContext.mock.method(editor, "save", async () => {
+        throw new Error("Save failed");
+      });
+      await assert.rejects(
         lumine.commands.dispatch(editor.getElement(), "whitespace:save-with-trailing-whitespace"),
-      ).toBeRejectedWithError("Save failed");
+        { message: "Save failed" },
+      );
 
-      save.and.callThrough();
+      save.mock.restore();
       await editor.save();
-      expect(buffer.getText()).toBe("foo\nbar\n\nbaz");
+      assert.equal(buffer.getText(), "foo\nbar\n\nbaz");
     });
 
-    it("keeps trimming other buffers while a preserving save is pending", async () => {
-      let finishSave;
-      spyOn(editor, "save").and.returnValue(
-        new Promise((resolve) => {
-          finishSave = resolve;
-        }),
-      );
+    it("keeps trimming other buffers while a preserving save is pending", async (testContext) => {
+      const { promise, resolve: finishSave } = Promise.withResolvers();
+      testContext.mock.method(editor, "save", () => promise);
       const preservingSave = lumine.commands.dispatch(
         editor.getElement(),
         "whitespace:save-with-trailing-whitespace",
@@ -605,17 +606,17 @@ describe("Whitespace", () => {
       const otherEditor = await lumine.workspace.open("sample.txt");
       otherEditor.setText("other   \n");
       await otherEditor.save();
-      expect(otherEditor.getText()).toBe("other\n");
+      assert.equal(otherEditor.getText(), "other\n");
 
       finishSave();
       await preservingSave;
     });
 
-    it("preserves whitespace until an untitled file finishes Save As", async () => {
+    it("preserves whitespace until an untitled file finishes Save As", async (testContext) => {
       const untitledEditor = await lumine.workspace.open();
       untitledEditor.setText("untitled   \n");
       const pane = lumine.workspace.getCenter().getActivePane();
-      spyOn(pane, "saveActiveItemAs").and.callFake(async () => {
+      testContext.mock.method(pane, "saveActiveItemAs", async () => {
         await Promise.resolve();
         await untitledEditor.saveAs(path.join(lumine.project.getPaths()[0], "untitled.txt"));
       });
@@ -624,10 +625,10 @@ describe("Whitespace", () => {
         untitledEditor.getElement(),
         "whitespace:save-with-trailing-whitespace",
       );
-      expect(untitledEditor.getText()).toBe("untitled   \n");
+      assert.equal(untitledEditor.getText(), "untitled   \n");
       untitledEditor.setText("normal   \n");
       await untitledEditor.save();
-      expect(untitledEditor.getText()).toBe("normal\n");
+      assert.equal(untitledEditor.getText(), "normal\n");
     });
   });
 
@@ -643,8 +644,8 @@ describe("Whitespace", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:save-without-trailing-whitespace");
       await saved;
 
-      expect(buffer.getText()).toBe("foo\nbar\n\nbaz");
-      expect(buffer.getFileState()).toBe("unmodified");
+      assert.equal(buffer.getText(), "foo\nbar\n\nbaz");
+      assert.equal(buffer.getFileState(), "unmodified");
     });
   });
 
@@ -653,24 +654,24 @@ describe("Whitespace", () => {
       editor.setTabLength(3);
       buffer.setText("\t\ta\n\t\t\tb\ninside\t\ttabs");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-tabs-to-spaces");
-      expect(buffer.getText()).toBe("      a\n         b\ninside\t\ttabs");
+      assert.equal(buffer.getText(), "      a\n         b\ninside\t\ttabs");
     });
 
     it("removes leading \\t characters and replaces them with spaces using the configured tab length", () => {
       editor.setTabLength(2);
       buffer.setText("\ta\n\t\nb\t\nc\t\td");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-tabs-to-spaces");
-      expect(buffer.getText()).toBe("  a\n  \nb\t\nc\t\td");
+      assert.equal(buffer.getText(), "  a\n  \nb\t\nc\t\td");
 
       editor.setTabLength(3);
       buffer.setText("\ta\n\t\nb\t\nc\t\td");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-tabs-to-spaces");
-      expect(buffer.getText()).toBe("   a\n   \nb\t\nc\t\td");
+      assert.equal(buffer.getText(), "   a\n   \nb\t\nc\t\td");
     });
 
     it("changes the tab type to soft tabs", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-tabs-to-spaces");
-      expect(editor.getSoftTabs()).toBe(true);
+      assert.equal(editor.getSoftTabs(), true);
     });
   });
 
@@ -679,31 +680,31 @@ describe("Whitespace", () => {
       editor.setTabLength(2);
       buffer.setText("   a\n  \nb  \nc    d");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-spaces-to-tabs");
-      expect(buffer.getText()).toBe("\t a\n\t\nb  \nc    d");
+      assert.equal(buffer.getText(), "\t a\n\t\nb  \nc    d");
 
       editor.setTabLength(3);
       buffer.setText("     a\n   \nb   \nc      d");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-spaces-to-tabs");
-      expect(buffer.getText()).toBe("\t  a\n\t\nb   \nc      d");
+      assert.equal(buffer.getText(), "\t  a\n\t\nb   \nc      d");
     });
 
     it("handles mixed runs of tabs and spaces correctly", () => {
       editor.setTabLength(4);
       buffer.setText("     \t    \t\ta   ");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-spaces-to-tabs");
-      expect(buffer.getText()).toBe("\t\t\t\t\ta   ");
+      assert.equal(buffer.getText(), "\t\t\t\t\ta   ");
     });
 
     it("changes the tab type to hard tabs", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-spaces-to-tabs");
-      expect(editor.getSoftTabs()).toBe(false);
+      assert.equal(editor.getSoftTabs(), false);
     });
 
     it("changes the tab length to user's tab-size", () => {
       editor.setTabLength(4);
       buffer.setText("    ");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-spaces-to-tabs");
-      expect(editor.getTabLength()).toBe(2);
+      assert.equal(editor.getTabLength(), 2);
     });
   });
 
@@ -712,17 +713,17 @@ describe("Whitespace", () => {
       editor.setTabLength(2);
       buffer.setText("\ta\n\t\nb\t\nc\t\td");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-all-tabs-to-spaces");
-      expect(buffer.getText()).toBe("  a\n  \nb  \nc    d");
+      assert.equal(buffer.getText(), "  a\n  \nb  \nc    d");
 
       editor.setTabLength(3);
       buffer.setText("\ta\n\t\nb\t\nc\t\td");
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-all-tabs-to-spaces");
-      expect(buffer.getText()).toBe("   a\n   \nb   \nc      d");
+      assert.equal(buffer.getText(), "   a\n   \nb   \nc      d");
     });
 
     it("changes the tab type to soft tabs", () => {
       lumine.commands.dispatch(editor.getElement(), "whitespace:convert-all-tabs-to-spaces");
-      expect(editor.getSoftTabs()).toBe(true);
+      assert.equal(editor.getSoftTabs(), true);
     });
   });
 });

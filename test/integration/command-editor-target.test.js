@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -9,12 +11,11 @@ describe("Whitespace command editor ownership", () => {
   });
 
   let active, target, scratch, temporary;
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+      t.mock.method(lumine.shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("whitespace");
     lumine.config.set("whitespace.ignoreWhitespaceOnCurrentLine", false);
     lumine.config.set("whitespace.ensureSingleTrailingNewline", false);
@@ -25,9 +26,9 @@ describe("Whitespace command editor ownership", () => {
     active = await lumine.workspace.open(path.join(scratch, "active.txt"));
     const targetPane = lumine.workspace.getActivePane().splitRight();
     target = await lumine.workspace.open(path.join(scratch, "target.txt"));
-    expect(lumine.workspace.paneForItem(target)).toBe(targetPane);
+    assert.equal(lumine.workspace.paneForItem(target), targetPane);
     lumine.workspace.paneForItem(active).activate();
-    expect(lumine.workspace.getActiveTextEditor()).toBe(active);
+    assert.equal(lumine.workspace.getActiveTextEditor(), active);
   });
 
   afterEach(async () => {
@@ -55,8 +56,8 @@ describe("Whitespace command editor ownership", () => {
     active.setText("active   \n");
     target.setText("target   \n");
     lumine.commands.dispatch(target.getElement(), "whitespace:remove-trailing-whitespace");
-    expect(target.getText()).toBe("target\n");
-    expect(active.getText()).toBe("active   \n");
+    assert.equal(target.getText(), "target\n");
+    assert.equal(active.getText(), "active   \n");
   });
 
   it("converts tabs in the dispatching editor without changing the active editor", () => {
@@ -64,19 +65,19 @@ describe("Whitespace command editor ownership", () => {
     target.setText("\ttarget\n");
     target.setTabLength(3);
     lumine.commands.dispatch(target.getElement(), "whitespace:convert-tabs-to-spaces");
-    expect(target.getText()).toBe("   target\n");
-    expect(active.getText()).toBe("\tactive\n");
+    assert.equal(target.getText(), "   target\n");
+    assert.equal(active.getText(), "\tactive\n");
   });
 
   it("saves the dispatching file while preserving its trailing spaces", async () => {
     active.setText("active   \n");
     target.setText("target   \n");
     await lumine.commands.dispatch(target.getElement(), "whitespace:save-with-trailing-whitespace");
-    expect(fs.readFileSync(target.getPath(), "utf8")).toBe("target   \n");
-    expect(fs.readFileSync(active.getPath(), "utf8")).toBe("original\n");
+    assert.equal(fs.readFileSync(target.getPath(), "utf8"), "target   \n");
+    assert.equal(fs.readFileSync(active.getPath(), "utf8"), "original\n");
   });
 
-  it("keeps an untitled dispatch target through its owning pane's Save As", async () => {
+  it("keeps an untitled dispatch target through its owning pane's Save As", async (t) => {
     const owner = lumine.workspace.paneForItem(target);
     owner.activate();
     const untitled = await lumine.workspace.open();
@@ -85,15 +86,17 @@ describe("Whitespace command editor ownership", () => {
       active.setText("active   \n");
       lumine.workspace.paneForItem(active).activate();
       const file = path.join(scratch, "untitled.txt");
-      spyOn(owner.getContainer().getWindow(), "showSaveDialog").and.resolveTo({ filePath: file });
+      t.mock.method(owner.getContainer().getWindow(), "showSaveDialog", async () => ({
+        filePath: file,
+      }));
       await lumine.commands.dispatch(
         untitled.getElement(),
         "whitespace:save-with-trailing-whitespace",
       );
-      expect(untitled.getPath()).toBe(file);
-      expect(fs.existsSync(file)).toBe(true);
-      if (fs.existsSync(file)) expect(fs.readFileSync(file, "utf8")).toBe("untitled   \n");
-      expect(fs.readFileSync(active.getPath(), "utf8")).toBe("original\n");
+      assert.equal(untitled.getPath(), file);
+      assert.equal(fs.existsSync(file), true);
+      if (fs.existsSync(file)) assert.equal(fs.readFileSync(file, "utf8"), "untitled   \n");
+      assert.equal(fs.readFileSync(active.getPath(), "utf8"), "original\n");
     } finally {
       untitled.destroy();
     }
@@ -106,13 +109,14 @@ describe("Whitespace command editor ownership", () => {
       lumine.workspace.getElement(),
       "whitespace:remove-trailing-whitespace",
     );
-    expect(
+    assert.equal(
       lumine.commands.canDispatch(
         lumine.workspace.getElement(),
         "whitespace:remove-trailing-whitespace",
       ),
-    ).toBe(false);
-    expect(active.getText()).toBe("active   \n");
-    expect(target.getText()).toBe("target   \n");
+      false,
+    );
+    assert.equal(active.getText(), "active   \n");
+    assert.equal(target.getText(), "target   \n");
   });
 });
